@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPond Backyard View</title>
+<meta name="claude:search" content="A full-screen 3D viewer for pondless waterfalls, ponds and fountainscapes. Pick one of nine builds, spin it on a lawn, switch on night lights, or place it at true size in a photo of a yard. Also known as an AR water feature visualizer or backyard preview.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2f36">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<style>
+:root{--ink:#fff;--deep:#0b2f36;--glass:rgba(9,38,44,.80);--aqua:#5fd0d6;--line:rgba(255,255,255,.18)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#4f86b4;color:var(--ink);font:16px/1.35 system-ui,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+#photo,#view{position:fixed;display:block}
+#app{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#stage{position:absolute;inset:0;touch-action:none}
+[data-mode=ar] #stage,[data-mode=photo] #stage{pointer-events:auto}
+.top{position:relative;display:flex;align-items:flex-start;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 0}
+.title{flex:1;text-shadow:0 1px 10px rgba(0,25,35,.75)}
+h1{font-size:21px;line-height:1.15;margin:0;font-weight:650}
+#size{margin:3px 0 0;font-size:15px}
+.tools{display:flex;flex-direction:column;gap:10px;pointer-events:auto}
+.tools button,#back{width:48px;height:48px;border-radius:50%;background:var(--glass);display:grid;place-items:center;pointer-events:auto;flex:none}
+.tools button[aria-pressed=true]{background:#ffc766;color:#2b1a00}
+svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#back{display:none}
+[data-mode=ar] #back,[data-mode=photo] #back{display:grid}
+.low{position:relative;padding:0 0 calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;align-items:center}
+#hint{margin:0 16px;background:var(--glass);border-radius:22px;padding:10px 18px;text-align:center;max-width:420px}
+.panel{width:100%;max-width:560px;background:var(--glass);border-radius:22px;padding:12px;pointer-events:auto}
+.low{padding-inline:12px}
+#tabs{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:4px;margin-bottom:10px}
+#tabs button{min-height:44px;border-radius:14px;font-weight:600;color:rgba(255,255,255,.78)}
+#tabs button[aria-selected=true]{background:rgba(255,255,255,.16);color:#fff}
+#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#cards button{border-radius:14px;overflow:hidden;background:rgba(255,255,255,.08);text-align:left;padding-bottom:8px;border:2px solid transparent}
+#cards button[aria-pressed=true]{border-color:var(--aqua)}
+#cards img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:#1c4a52}
+#cards b,#cards span{display:block;padding:0 10px}#cards b{margin-top:7px;font-weight:650}#cards span{font-size:14px;color:rgba(255,255,255,.82)}
+.acts{display:flex;gap:8px;margin-top:12px}
+.main{flex:1;min-height:54px;border-radius:16px;background:var(--aqua);color:#06282d;font-weight:700;font-size:17px}
+.main:disabled{opacity:.5}
+.alt{min-height:54px;padding:0 18px;border-radius:16px;background:rgba(255,255,255,.15);font-weight:600}
+[data-caps=photo] #usephoto{display:none}
+.in-ar,.in-photo{display:none}
+[data-mode=ar] .in-ar{display:flex}[data-mode=photo] .in-photo{display:flex}
+[data-mode=ar] .in-view,[data-mode=photo] .in-view{display:none}
+[data-mode=ar] #cards img,[data-mode=photo] #cards img{display:none}
+#move{display:none}[data-placed] #move{display:block}[data-placed] #place{display:none}
+[data-placed] .panel{background:none}[data-placed] #tabs,[data-placed] #cards{display:none}
+label{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:15px}input[type=range]{flex:1;height:44px;accent-color:var(--aqua)}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;background:var(--deep);text-align:center;padding:24px;transition:opacity .5s;pointer-events:none}
+#load img{width:150px;margin:auto;border-radius:24px}#load p{margin:0}
+#track{width:220px;height:6px;border-radius:3px;background:var(--line);margin:auto;overflow:hidden}#bar{height:100%;width:0;background:var(--aqua);transition:width .25s}
+[data-ready] #load{opacity:0}
+#shot{position:fixed;inset:0;background:rgba(4,20,24,.94);display:grid;place-content:center;gap:14px;padding:20px;text-align:center;z-index:5;pointer-events:auto}
+#shot img{max-width:100%;max-height:72vh;border-radius:12px;margin:auto}
+@media(min-width:900px){.low{align-items:flex-start;padding-left:24px;padding-bottom:24px}.panel{max-width:440px}.top{padding-inline:24px}h1{font-size:28px}}
+@media(max-height:560px) and (orientation:landscape){.low{align-items:flex-start}.panel{max-width:380px}#cards img{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-mode="view">
+<img id="photo" alt="Your yard" hidden>
+<canvas id="view" aria-label="3D water feature"></canvas>
+<a id="ql" rel="ar" style="position:fixed;left:-99px" aria-hidden="true" tabindex="-1"><img alt="" src="assets/icon-192.png" width="1" height="1"></a>
+<div id="app">
+ <div id="stage"></div>
+ <div class="top">
+  <button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="title"><h1 id="name">Water feature</h1><p id="size"></p></div>
+  <div class="tools">
+   <button id="night" aria-pressed="false" aria-label="Night lights"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button>
+   <button id="sound" aria-pressed="false" aria-label="Water sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button>
+   <button id="ruler" aria-pressed="false" aria-label="Show size"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3.500M11 8v5M15 8v3.500M19 8v3"/></svg></button>
+  </div>
+ </div>
+ <div class="low">
+  <p id="hint" role="status" hidden></p>
+  <div class="panel">
+   <div id="tabs" role="tablist"></div>
+   <div id="cards"></div>
+   <div class="acts in-view"><button class="main" id="go">See it in the yard</button><button class="alt" id="usephoto">Use a photo</button></div>
+   <div class="acts in-ar"><button class="main" id="place" disabled>Place it here</button><button class="main" id="move">Place it again</button></div>
+   <label class="in-photo">Level <input type="range" id="tilt" min="-5" max="50" step=".5" value="14"></label>
+   <div class="acts in-photo"><button class="main" id="save">Save picture</button></div>
+  </div>
+ </div>
+ <div id="shot" hidden><img alt="Your yard with the water feature"><p>Press and hold the picture to save or send it.</p><button class="alt">Close</button></div>
+</div>
+<div id="load"><img src="assets/icon-192.png" alt="iPond and Landscapes"><p id="loadmsg">Setting the stone</p><div id="track"><div id="bar"></div></div></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
